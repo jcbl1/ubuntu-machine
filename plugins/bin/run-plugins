@@ -28,7 +28,7 @@
 #   - do not write into the plugin directory (read-only mount at build time);
 #     use /tmp for scratch files
 #   - 条件自判定：插件自行检查前置条件，不满足则跳过（如 TARGET_USER 为空时
-#     跳过用户级部分）。任一插件失败即中止后续插件。
+#     跳过用户级部分）。任一插件失败即中止后续插件，并列出未执行的插件。
 #
 # 注入环境:
 #   PLUGIN_NAME      basename of the plugin script
@@ -205,9 +205,33 @@ if [[ $dry_run -eq 1 ]]; then
   exit 0
 fi
 
+# 统一中止提示：列出因中止而未执行的插件
+# $1 = 下一个待执行插件的下标（之前的下标都算已尝试）
+report_pending() {
+  local from="$1" total=${#plugins[@]} p
+  (( from < total )) || return 0
+  echo ">>> run-plugins: ABORT: $((total - from)) of $total plugin(s) not run:" >&2
+  for ((p = from; p < total; p++)); do
+    echo "    - ${plugins[$p]##*/}" >&2
+  done
+  return 0
+}
+
+pending_from=0
+on_exit() {
+  local code=$?
+  trap - EXIT
+  if (( code != 0 )); then
+    report_pending "$pending_from"
+  fi
+}
+trap on_exit EXIT
+
 failed=0
-for plugin in "${plugins[@]}"; do
+for i in "${!plugins[@]}"; do
+  plugin="${plugins[$i]}"
   name="$(basename "$plugin")"
+  pending_from=$((i + 1))   # 当前插件算已尝试，失败时只列它之后的
 
   if [[ -L "$plugin" && ! -e "$plugin" ]]; then
     echo "run-plugins: broken symlink, aborting: $plugin" >&2
