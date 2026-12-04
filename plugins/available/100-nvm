@@ -20,10 +20,21 @@ fi
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 as_user() { runuser -u "$TARGET_USER" -- env "HOME=$TARGET_HOME" "$@"; }
 
-if [[ ! -d "$TARGET_HOME/.nvm" ]]; then
+NVM_DIR="$TARGET_HOME/.nvm"
+
+if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+  if [[ -e "$NVM_DIR" ]]; then
+    echo "100-nvm: 检测到不完整的 ~/.nvm（缺少 nvm.sh），清理后重新安装"
+    as_user rm -rf "$NVM_DIR"
+  fi
   as_user bash -c 'curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash'
 else
   echo "100-nvm: nvm 已存在，跳过安装"
+fi
+
+if [[ ! -s "$NVM_DIR/nvm.sh" ]]; then
+  echo "100-nvm: nvm 安装失败：$NVM_DIR/nvm.sh 不存在" >&2
+  exit 1
 fi
 
 as_user bash -c '

@@ -60,6 +60,10 @@ NODE_BIN="$NVM_DIR/versions/node/v${NODE_VERSION}/bin"
 
 if [ ! -x "$NODE_BIN/npx" ]; then
   export NVM_DIR
+  if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+    echo "run-bot.sh: nvm 缺失或不完整（$NVM_DIR/nvm.sh），请重新运行 100-nvm 插件" >&2
+    exit 1
+  fi
   # nvm.sh 加载时会自动 use 当前目录的 .nvmrc；首次启动时该版本尚未安装，
   # 在 set -e 下会以 3 退出（且无输出），导致永远走不到 nvm install。
   # 用 --no-use 跳过自动切换，装好后再显式 use。
